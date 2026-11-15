@@ -49,12 +49,12 @@ var __cache = {};
 var CacheService = { getScriptCache: function () { return { get: function (k) { return __cache[k] || null; }, put: function (k, v) { __cache[k] = v; } }; } };
 var LockService ={ getScriptLock: function () { return { waitLock: function () {}, releaseLock: function () {} }; } };
 var ScriptApp = { getProjectTriggers: function () { return []; }, deleteTrigger: function () {},
-  newTrigger: function () { var b = { timeBased: function () { return b; }, everyMinutes: function () { return b; }, forSpreadsheet: function () { return b; }, onEdit: function () { return b; }, create: function () {} }; return b; } };
+  newTrigger: function () { var b = { timeBased: function () { return b; }, everyMinutes: function () { return b; }, forSpreadsheet: function () { return b; }, onEdit: function () { return b; }, everyDays: function () { return b; }, atHour: function () { return b; }, nearMinute: function () { return b; }, create: function () {} }; return b; } };
 var ContentService = { MimeType: { JSON: 'json' }, createTextOutput: function (s) { return { text: s, setMimeType: function () { return this; } }; } };
 var Utilities = { formatDate: function (d, tz, fmt) {
   var p = function (n) { return ('0' + n).slice(-2); };
   return fmt.replace('yyyy', d.getFullYear()).replace('yy', String(d.getFullYear()).slice(-2))
-    .replace('MM', p(d.getMonth() + 1)).replace('dd', p(d.getDate())).replace(/'/g, '');
+    .replace('MM', p(d.getMonth() + 1)).replace('dd', p(d.getDate())).replace('HH', p(d.getHours())).replace('mm', p(d.getMinutes())).replace(/'/g, '');
 } };
 // 해시·속성·UUID — 회원 비밀번호·토큰 시험용
 function sha256Bytes_(str) {
@@ -92,3 +92,8 @@ var HtmlService = {
   createHtmlOutput: function (h) { return { html: h, setTitle: function () { return this; }, addMetaTag: function () { return this; } }; },
   createHtmlOutputFromFile: function (f) { return { file: f, setTitle: function (t) { this.title = t; return this; }, addMetaTag: function () { return this; } }; }
 };
+// 장부요약 — 드라이브 흉내(폴더 하나, 같은 이름 파일은 내용만 바꿈)
+var __drive = {};
+var DriveApp = { getFolderById: function (id) { return {
+  getFilesByName: function (n) { var f = __drive[n] ? [{ setContent: function (c) { __drive[n].content = c; __drive[n].writes++; } }] : []; return { hasNext: function () { return f.length > 0; }, next: function () { return f.shift(); } }; },
+  createFile: function (n, c) { __drive[n] = { content: c, writes: 1, folder: id }; } }; } };

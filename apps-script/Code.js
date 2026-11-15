@@ -70,6 +70,8 @@ var DEFAULT_SETTINGS = [
   ['min_mill_kg', '', 10, '홈페이지 도정일: 이만큼 자리가 남은 가장 가까운 도정일', ''],
   ['mill_yield', '', 70, '도정률(%) — 주문 관리 「작업할 것」에서 쌀 무게를 벼 무게로 바꿀 때(벼 = 쌀 ÷ 도정률)', ''],
   ['regular_ahead_days', '', 3, '정기 주문: 다음 도정일 며칠 전에 다음 예약을 만듦', ''],
+  ['first_qty_kg', '', '', '첫 예약 수량(kg) 【대표】 — 판매 연보 「첫 예약」(장부요약으로 넘김)', ''],
+  ['first_open_day', '', '', '첫 예약 연 날(YYYY-MM-DD) 【대표】 — 판매 연보 「첫 예약」(장부요약으로 넘김)', ''],
   ['last_run', '', '', '규칙 일꾼이 마지막으로 돈 시각(자동)', '']
 ];
 
@@ -302,11 +304,14 @@ function seed_(name, list, key) {
 // 장부의 「재고」「작업 달력」을 손으로 고치면 대기 주문을 바로 다시 본다(onBookEdit).
 function installTriggers() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (['runScheduled', 'onBookEdit'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+    if (['runScheduled', 'onBookEdit', 'writeSummary'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('runScheduled').timeBased().everyMinutes(10).create();
   ScriptApp.newTrigger('onBookEdit').forSpreadsheet(book_()).onEdit().create();
-  log_('installTriggers', '', '10분마다 · 재고·작업 달력·송장 고치면 바로');
+  // 장부요약은 실제 일꾼만 매일(19:00~19:30) — 시험 일꾼이 같은 파일을 시험 숫자로 덮지 않게. 시험판은 편집기에서 writeSummary 를 직접.
+  var daily = !testMode_();
+  if (daily) ScriptApp.newTrigger('writeSummary').timeBased().everyDays(1).atHour(19).nearMinute(15).create();
+  log_('installTriggers', '', '10분마다 · 재고·작업 달력·송장 고치면 바로' + (daily ? ' · 장부요약 매일 19시' : ''));
 }
 
 // 장부를 손으로 고칠 때(현황판·장부 직접 입력) 바로 반응한다 — 정해진 간격 확인을 쓰지 않는다(설계 3장 깨우는 방식).
@@ -1615,6 +1620,90 @@ function doPost(e) {
     body = { ok: false };
   }
   return ContentService.createTextOutput(JSON.stringify(body)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ───────── 장부요약(진행표 7-2단계) ─────────
+// 보고 엔진(report_brand.py)·총괄 현황판은 대표 컴퓨터의 파이썬이라 시트를 못 읽는다 → 하루 한 번 숫자만 두두플래닛에 떨어뜨린다.
+// 꼴 정본: 00_공통/_도구/report_brand.py 맨 위 SUMMARY_SPEC. ★이름·연락처·주소·입금자명은 넣지 않는다(고객은 고객번호만).
+// 같은 이름 파일은 내용만 바꾼다(사본을 쌓지 않음). 실패하면 처리 기록에 남기고 지난 파일은 그대로 둔다 → 엔진이 「○일 것」으로 알아챔.
+var SUMMARY_FOLDER_ID = '1HsOb19Og93pLeOTBMeEvNNllQdMZqKqF';   // 두두플래닛/80_브랜드마케팅/_장부요약 (속성 SUMMARY_FOLDER_ID 가 있으면 그것)
+var SUMMARY_NAME = '장부요약.json';
+var SUMMARY_STATUS = { '입금': '확정', '작업': '도정', '도착': '완료' };   // 장부 상태 → 보고 엔진 말(DONE = 확정·도정·발송·완료)
+
+function summary_() {
+  var test = testMode_();   // 시험 일꾼은 시험 주문까지, 실제 일꾼은 「시험」 Y 를 뺀다
+  var keep = function (r) { return test || r['시험'] !== 'Y'; };
+  var at = function (v) { var d = toDate_(v); return d && !isNaN(d) ? Utilities.formatDate(d, 'Asia/Seoul', 'yyyy-MM-dd HH:mm') : null; };
+  var day = function (v) { var d = toDate_(v); return d && !isNaN(d) ? ymd_(d) : null; };
+  var num = function (v) { return v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v); };
+
+  var logs = rows_('처리 기록'), shipped = {}, staged = {};
+  logs.forEach(function (l) {
+    if (l['무엇'] === '상태' && l['결과'] === '발송') (shipped[String(l['대상'])] = shipped[String(l['대상'])] || []).push(l['시각']);
+    if (l['무엇'] === '단계') staged[String(l['대상'])] = l['시각'];
+  });
+  var intakes = rows_('접수').filter(keep), intakeAt = {};
+  intakes.forEach(function (r) { intakeAt[String(r['접수번호'])] = r['시각']; });
+  var custs = rows_('고객').filter(keep), cids = {};
+  custs.forEach(function (c) { cids[String(c['고객번호'])] = true; });
+
+  var nth = {};
+  var orders = rows_('주문').filter(keep).map(function (o) {
+    var items = items_(o), grains = [];
+    items.forEach(function (it) { var g = GRAIN_NAME[it.grain]; if (g && grains.indexOf(g) < 0) grains.push(g); });
+    var rice = items.filter(function (it) { return it.grain === 'rice'; });
+    var kind = grains.length === 1 && rice.length ? (rice.some(function (it) { return Number(it.glutinous) > 0; }) ? '신동진·동진찰' : '신동진') : null;
+    var n = null;
+    if (LIVE.indexOf(o['상태']) >= 0 && !isFriend_(o) && o['고객']) n = nth[o['고객']] = (nth[o['고객']] || 0) + 1;
+    var bill = num(o['청구액']), made = intakeAt[String(o['접수번호'])] || o['상태 바뀐 시각'];
+    // 발송일 = 이 주문이 들어온 뒤의 마지막 「발송」 기록(시범 정리 뒤 주문번호가 다시 쓰여도 옛 기록을 잡지 않게)
+    var sent = (shipped[String(o['주문번호'])] || []).filter(function (s) { return !made || toDate_(s) >= toDate_(made); }).pop();
+    return {
+      '주문일': day(made),
+      '곡식': grains.join('·') || null, '품종': kind,
+      '양(kg)': num(o['양(kg)']) !== null ? num(o['양(kg)']) : (items.length ? totalKg_(items) : null),
+      '금액(원)': bill === null ? null : bill - (num(o['배송비']) || 0),
+      '할인(원)': num(o['할인액']) || 0,
+      '상태': SUMMARY_STATUS[o['상태']] || o['상태'] || null,
+      '경로': o['경로'] || null, '고객': o['고객'] || null, '회차': n,
+      '입금 기한': day(o['입금 기한']), '도정일': day(o['작업일']), '발송일': day(sent)
+    };
+  });
+  var consents = [];
+  rows_('동의').filter(function (a) { return cids[String(a['고객'])]; }).forEach(function (a) {
+    if (a['동의 시각']) consents.push({ '시각': at(a['동의 시각']), '종류': a['종류'] || null, '구분': '동의' });
+    if (a['철회 시각']) consents.push({ '시각': at(a['철회 시각']), '종류': a['종류'] || null, '구분': '철회' });
+  });
+  var lastLog = logs.length ? at(logs[logs.length - 1]['시각']) : null;
+  return {
+    '만든 시각': at(now_()),
+    '주문': orders,
+    '고객': custs.map(function (c) {
+      return { '고객': c['고객번호'], '첫 주문일': day(c['첫 주문일']), '단계': c['단계'] || null,
+               '단계 바뀐 날': day(staged[String(c['고객번호'])]), '○호': num(c['두두 호']) || null };
+    }),
+    '동의': consents,
+    '재고': rows_('재고').map(function (s) {
+      return { '곡식': GRAIN_NAME[s['곡식']] || s['곡식'], '남은 양(kg)': num(s['남은 양(kg)']), '예약된 양(kg)': num(s['예약된 양(kg)']), '기준일': day(s['기준일']) };
+    }),
+    '접수': intakes.map(function (r) { return { '시각': at(r['시각']), '처리상태': r['처리상태'] || null }; }),
+    '처리 기록 마지막': lastLog,
+    '설정': { 'order': on_('order') ? '켬' : '끔', '첫 수량(kg)': num(val_('first_qty_kg', '')), '첫 예약 연 날': day(val_('first_open_day', '')) }
+  };
+}
+// 하루 한 번(19시 트리거) — 편집기에서 직접 돌려도 된다.
+function writeSummary() {
+  return withLock_(function () {
+    try {
+      var S = summary_(), json = JSON.stringify(S, null, 1);
+      var folder = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('SUMMARY_FOLDER_ID') || SUMMARY_FOLDER_ID);
+      var it = folder.getFilesByName(SUMMARY_NAME);
+      if (it.hasNext()) it.next().setContent(json);
+      else folder.createFile(SUMMARY_NAME, json, 'application/json');
+      log_('장부요약', SUMMARY_NAME, '씀 — 주문 ' + S['주문'].length + ' · 고객 ' + S['고객'].length);
+      return true;
+    } catch (err) { log_('장부요약', SUMMARY_NAME, '실패', String(err)); return false; }
+  });
 }
 
 // ───────── 예약 작업 ─────────

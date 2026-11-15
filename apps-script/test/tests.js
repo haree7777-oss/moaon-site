@@ -615,5 +615,30 @@ ok('콩 남은 양 50kg → 판매중', exportSwitches().grains.filter(function 
 sv = stock('soy'); sv['남은 양(kg)'] = svl; save_('재고', sv);
 
 
-ok('처리 기록에 실패 없음(일부러 낸 것 말고)', rows_('처리 기록').filter(function (x) { return x['결과'] === '실패' && x['무엇'] !== 'doPost' && x['무엇'] !== '시험 실패'; }).length === 0,
+// 42. 장부요약(7-2단계) — SUMMARY_SPEC 꼴, 이름·연락처·주소 없음, 같은 파일 덮어쓰기
+ok('장부요약 첫 쓰기', writeSummary() === true && __drive['장부요약.json'] && __drive['장부요약.json'].folder === SUMMARY_FOLDER_ID);
+var sj = __drive['장부요약.json'].content, S = JSON.parse(sj);
+ok('장부요약 칸 여덟', ['만든 시각', '주문', '고객', '동의', '재고', '접수', '처리 기록 마지막', '설정'].every(function (k) { return k in S; }) && /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(S['만든 시각']), Object.keys(S).join(','));
+var so = S['주문'][0];
+ok('주문 줄 칸(SPEC 그대로)', ['주문일', '곡식', '품종', '양(kg)', '금액(원)', '할인(원)', '상태', '경로', '고객', '회차', '입금 기한', '도정일', '발송일'].every(function (k) { return k in so; }) && Object.keys(so).length === 13, Object.keys(so).join(','));
+ok('이름·연락처·주소·입금자명 없음', !/시험[일이삼사영]|0100000|시험시|시험로|입금자|"이름"|"연락처"|"주소"/.test(sj), sj.match(/시험[^"]{0,10}|0100000\d+/));
+var sts = S['주문'].map(function (o) { return o['상태']; });
+ok('상태는 보고 엔진 말로(입금→확정·작업→도정·도착→완료)', sts.indexOf('입금') < 0 && sts.indexOf('작업') < 0 && sts.indexOf('도착') < 0 && sts.indexOf('완료') >= 0 && sts.indexOf('확정') >= 0, JSON.stringify(sts));
+var o1s = S['주문'].filter(function (o) { return o['고객'] === c1['고객번호']; })[0];
+ok('첫 주문 — 곡식·품종·금액(배송비 뺌)·회차 1·주문일', o1s && o1s['곡식'] === '두두쌀' && o1s['품종'] === '신동진·동진찰' && o1s['회차'] === 1 && o1s['금액(원)'] === o1['청구액'] - (Number(o1['배송비']) || 0) && /^\d{4}-\d\d-\d\d$/.test(o1s['주문일']), JSON.stringify(o1s));
+ok('발송일은 처리 기록에서', S['주문'].some(function (o) { return /^\d{4}-\d\d-\d\d$/.test(o['발송일'] || ''); }));
+ok('고객 줄 — 고객번호·단계·○호만', S['고객'].length > 0 && S['고객'].every(function (c) { return Object.keys(c).join() === '고객,첫 주문일,단계,단계 바뀐 날,○호'; }) && S['고객'].some(function (c) { return c['○호'] === 1; }));
+ok('동의·재고·설정', S['동의'].some(function (a) { return a['종류'] === '소식' && a['구분'] === '동의'; }) && S['재고'].some(function (s) { return s['곡식'] === '두두쌀'; }) && (S['설정']['order'] === '켬' || S['설정']['order'] === '끔') && S['설정']['첫 수량(kg)'] === null, JSON.stringify(S['설정']));
+writeSummary();
+ok('두 번째는 같은 파일 내용만 바꿈', __drive['장부요약.json'].writes === 2 && Object.keys(__drive).length === 1);
+ok('처리 기록 「장부요약 씀」', rows_('처리 기록').filter(function (x) { return x['무엇'] === '장부요약' && /^씀/.test(x['결과']); }).length === 2);
+__props.TEST_MODE = '';
+var Sreal = summary_();
+ok('실제 일꾼은 시험 주문을 뺌', Sreal['주문'].length < S['주문'].length && Sreal['고객'].every(function (c) { return one_('고객', '고객번호', c['고객']) && one_('고객', '고객번호', c['고객'])['시험'] !== 'Y'; }), Sreal['주문'].length + ' / ' + S['주문'].length);
+__props.TEST_MODE = 'on';
+var DriveWas = DriveApp; DriveApp = { getFolderById: function () { throw new Error('시험 — 폴더 없음'); } };
+ok('드라이브 실패 → false·처리 기록 실패', writeSummary() === false && rows_('처리 기록').filter(function (x) { return x['무엇'] === '장부요약' && x['결과'] === '실패'; }).length === 1);
+DriveApp = DriveWas;
+
+ok('처리 기록에 실패 없음(일부러 낸 것 말고)', rows_('처리 기록').filter(function (x) { return x['결과'] === '실패' && x['무엇'] !== 'doPost' && x['무엇'] !== '시험 실패' && x['무엇'] !== '장부요약'; }).length === 0,
    JSON.stringify(rows_('처리 기록').filter(function (x) { return x['결과'] === '실패'; })));

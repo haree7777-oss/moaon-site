@@ -41,7 +41,7 @@
 ## 장부에 붙이는 법(처음 한 번)
 1. 「두두 고객장부」 → 확장 프로그램 → Apps Script(대표가 직접 클릭 — 앱 브라우저는 클로드 클릭으로 새 창을 열지 않는다). `Code.gs` 내용을 지우고 `Code.js` 를 붙여 넣는다. 프로젝트 설정에서 시간대 Asia/Seoul.
 2. `setup` 실행 → 권한 허용(대표). 머리줄이 설계와 다르면 멈춘다.
-3. `installTriggers` 실행 — 10분마다 `runScheduled`.
+3. `installTriggers` 실행 — 10분마다 `runScheduled` · 실제 일꾼은 매일 19시 `writeSummary`(드라이브 쓰기 권한을 한 번 묻는다).
 4. 웹 앱으로 배포 → 주소를 `assets/order-config.js` 의 `endpoint` 에 넣으면 홈페이지 보내기 단추가 열린다. 배포 주소는 공개돼도 되지만 장부 링크는 대표만.
 
 ## 무엇을 하나
@@ -66,6 +66,7 @@
 | `syncTemplates_` · `syncRuleTemplates_` (setup 안) | 새 문자틀·규칙만 더하고 「종류」 등 설계 칸만 맞춤. 문구·짧은 판·켬/끔은 대표가 장부에서 고친 그대로 — 단 문안 판(`TEMPLATES_VER`)·규칙 판(`RULES_VER`)이 오르면 한 번만 새로 씀(설정 `tpl_ver`·`rules_ver`). 머리줄 끝에 새 칸(정기·시험)이 생기면 칸만 채운다 |
 | `onBookEdit` | 대표가 장부를 고치는 순간: 「재고」「작업 달력」 → 대기 주문 다시 확정 시도 / 「주문」 송장 칸(「택배사 송장번호」) → 「발송」(지인이면 「지인발송」) 문자 바로(설계 3-3). 작업 완료엔 문자 없음(「찧은날」 없앰 — 2026-11-09). 규칙 일꾼이 쓴 칸으로는 불리지 않는다 |
 | `runScheduled` | 입금 기한 · 대기 · 늦어짐 감지 · 도착 뒤(다음 날·밥맛·단골축하) · 정기 다음 예약 · 단계 · 떨어질 때쯤 · 동의 2년 확인 · 시간대 대기분, 설정 `last_run` |
+| `writeSummary` (매일 19:00~19:30, 실제 일꾼만) | 진행표 7-2 — `두두플래닛/80_브랜드마케팅/_장부요약/장부요약.json`(폴더 ID `SUMMARY_FOLDER_ID`, 속성으로 바꿀 수 있음)을 내용만 덮어씀. 꼴은 `report_brand.py` SUMMARY_SPEC 그대로 — 주문(상태는 보고 엔진 말: 입금→확정·작업→도정·도착→완료)·고객(고객번호만)·동의·재고·접수·처리 기록 마지막·설정(`first_qty_kg`·`first_open_day` 【대표】). 이름·연락처·주소·입금자명 없음. 실제 일꾼은 「시험」 Y 를 뺌. 실패면 처리 기록 「장부요약 실패」, 지난 파일은 그대로. 시험 일꾼은 트리거 없이 편집기에서 직접 |
 | `doPost` 주문 | 장부 `order` 스위치가 꺼져 있으면 `{ok:false, closed:true}`(예약 문의 모드 없음). `test:true` 시험 주문만 받아 「시험」 표시 |
 
 | 결제 `stockCheck` · `checkout` · `payConfirm` · `payAbort` · `depositCallback` / POST `{kind:'stock'|'checkout'|'pay-confirm'|'pay-abort'}`, 토스 웹훅 | 주문서 진입 때 남은 양 확인(1) → [결제하기] 때 다시 확인(2)·자리 잡기·금액 확정(결제대기) → 토스 결제창 → 승인 API(카드·간편결제·휴대폰 = 입금 / 가상계좌 = 확정 + 계좌 안내) → 가상계좌 입금 웹훅(DEPOSIT_CALLBACK, 승인 때 받은 `secret` 대조) → 입금. 결제창에서 안 돌아오면 `pay_hold_minutes` 뒤 자리 풀기, 가상계좌 기한이 지나면 바로 자동 취소 |

@@ -616,8 +616,8 @@ sv = stock('soy'); sv['남은 양(kg)'] = svl; save_('재고', sv);
 
 
 // 42. 장부요약(7-2단계) — SUMMARY_SPEC 꼴, 이름·연락처·주소 없음, 같은 파일 덮어쓰기
-ok('장부요약 첫 쓰기', writeSummary() === true && __drive['장부요약.json'] && __drive['장부요약.json'].folder === SUMMARY_FOLDER_ID);
-var sj = __drive['장부요약.json'].content, S = JSON.parse(sj);
+ok('장부요약 첫 쓰기(시험 일꾼 → 장부요약_시험.json, 실제 파일 안 건드림)', writeSummary() === true && __drive['장부요약_시험.json'] && __drive['장부요약_시험.json'].folder === SUMMARY_FOLDER_ID && !__drive['장부요약.json']);
+var sj = __drive['장부요약_시험.json'].content, S = JSON.parse(sj);
 ok('장부요약 칸 여덟', ['만든 시각', '주문', '고객', '동의', '재고', '접수', '처리 기록 마지막', '설정'].every(function (k) { return k in S; }) && /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(S['만든 시각']), Object.keys(S).join(','));
 var so = S['주문'][0];
 ok('주문 줄 칸(SPEC 그대로)', ['주문일', '곡식', '품종', '양(kg)', '금액(원)', '할인(원)', '상태', '경로', '고객', '회차', '입금 기한', '도정일', '발송일'].every(function (k) { return k in so; }) && Object.keys(so).length === 13, Object.keys(so).join(','));
@@ -630,11 +630,15 @@ ok('발송일은 처리 기록에서', S['주문'].some(function (o) { return /^
 ok('고객 줄 — 고객번호·단계·○호만', S['고객'].length > 0 && S['고객'].every(function (c) { return Object.keys(c).join() === '고객,첫 주문일,단계,단계 바뀐 날,○호'; }) && S['고객'].some(function (c) { return c['○호'] === 1; }));
 ok('동의·재고·설정', S['동의'].some(function (a) { return a['종류'] === '소식' && a['구분'] === '동의'; }) && S['재고'].some(function (s) { return s['곡식'] === '두두쌀'; }) && (S['설정']['order'] === '켬' || S['설정']['order'] === '끔') && S['설정']['첫 수량(kg)'] === null, JSON.stringify(S['설정']));
 writeSummary();
-ok('두 번째는 같은 파일 내용만 바꿈', __drive['장부요약.json'].writes === 2 && Object.keys(__drive).length === 1);
+ok('두 번째는 같은 파일 내용만 바꿈', __drive['장부요약_시험.json'].writes === 2 && Object.keys(__drive).length === 1);
 ok('처리 기록 「장부요약 씀」', rows_('처리 기록').filter(function (x) { return x['무엇'] === '장부요약' && /^씀/.test(x['결과']); }).length === 2);
 __props.TEST_MODE = '';
 var Sreal = summary_();
 ok('실제 일꾼은 시험 주문을 뺌', Sreal['주문'].length < S['주문'].length && Sreal['고객'].every(function (c) { return one_('고객', '고객번호', c['고객']) && one_('고객', '고객번호', c['고객'])['시험'] !== 'Y'; }), Sreal['주문'].length + ' / ' + S['주문'].length);
+__props.BOOK_ID = 'test-book';
+ok('TEST_MODE 꺼도 BOOK_ID 있으면 시험 파일', summaryName_() === '장부요약_시험.json');
+delete __props.BOOK_ID;
+ok('실제 일꾼(TEST_MODE 끔·BOOK_ID 없음) → 장부요약.json', writeSummary() === true && !!__drive['장부요약.json'] && __drive['장부요약_시험.json'].writes === 2);
 __props.TEST_MODE = 'on';
 var DriveWas = DriveApp; DriveApp = { getFolderById: function () { throw new Error('시험 — 폴더 없음'); } };
 ok('드라이브 실패 → false·처리 기록 실패', writeSummary() === false && rows_('처리 기록').filter(function (x) { return x['무엇'] === '장부요약' && x['결과'] === '실패'; }).length === 1);

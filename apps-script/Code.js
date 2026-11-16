@@ -308,7 +308,7 @@ function installTriggers() {
   });
   ScriptApp.newTrigger('runScheduled').timeBased().everyMinutes(10).create();
   ScriptApp.newTrigger('onBookEdit').forSpreadsheet(book_()).onEdit().create();
-  // 장부요약은 실제 일꾼만 매일(19:00~19:30) — 시험 일꾼이 같은 파일을 시험 숫자로 덮지 않게. 시험판은 편집기에서 writeSummary 를 직접.
+  // 장부요약은 실제 일꾼만 매일(19:00~19:30) — 시험 일꾼이 같은 파일을 시험 숫자로 덮지 않게. 시험판은 편집기에서 writeSummary 를 직접(→ 장부요약_시험.json).
   var daily = !testMode_();
   if (daily) ScriptApp.newTrigger('writeSummary').timeBased().everyDays(1).atHour(19).nearMinute(15).create();
   log_('installTriggers', '', '10분마다 · 재고·작업 달력·송장 고치면 바로' + (daily ? ' · 장부요약 매일 19시' : ''));
@@ -1628,6 +1628,11 @@ function doPost(e) {
 // 같은 이름 파일은 내용만 바꾼다(사본을 쌓지 않음). 실패하면 처리 기록에 남기고 지난 파일은 그대로 둔다 → 엔진이 「○일 것」으로 알아챔.
 var SUMMARY_FOLDER_ID = '1HsOb19Og93pLeOTBMeEvNNllQdMZqKqF';   // 두두플래닛/80_브랜드마케팅/_장부요약 (속성 SUMMARY_FOLDER_ID 가 있으면 그것)
 var SUMMARY_NAME = '장부요약.json';
+var SUMMARY_TEST_NAME = '장부요약_시험.json';   // 시험 일꾼은 이 파일에만 — 실제 파일을 시험 숫자로 덮지 않게
+// 시험 일꾼 = TEST_MODE 켬 또는 속성 BOOK_ID(시험 장부)가 있음. 둘 중 하나만 맞아도 실제 파일엔 손대지 않는다.
+function summaryName_() {
+  return testMode_() || PropertiesService.getScriptProperties().getProperty('BOOK_ID') ? SUMMARY_TEST_NAME : SUMMARY_NAME;
+}
 var SUMMARY_STATUS = { '입금': '확정', '작업': '도정', '도착': '완료' };   // 장부 상태 → 보고 엔진 말(DONE = 확정·도정·발송·완료)
 
 function summary_() {
@@ -1695,14 +1700,15 @@ function summary_() {
 function writeSummary() {
   return withLock_(function () {
     try {
+      var name = summaryName_();
       var S = summary_(), json = JSON.stringify(S, null, 1);
       var folder = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('SUMMARY_FOLDER_ID') || SUMMARY_FOLDER_ID);
-      var it = folder.getFilesByName(SUMMARY_NAME);
+      var it = folder.getFilesByName(name);
       if (it.hasNext()) it.next().setContent(json);
-      else folder.createFile(SUMMARY_NAME, json, 'application/json');
-      log_('장부요약', SUMMARY_NAME, '씀 — 주문 ' + S['주문'].length + ' · 고객 ' + S['고객'].length);
+      else folder.createFile(name, json, 'application/json');
+      log_('장부요약', name, '씀 — 주문 ' + S['주문'].length + ' · 고객 ' + S['고객'].length);
       return true;
-    } catch (err) { log_('장부요약', SUMMARY_NAME, '실패', String(err)); return false; }
+    } catch (err) { log_('장부요약', summaryName_(), '실패', String(err)); return false; }
   });
 }
 

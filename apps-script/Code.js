@@ -13,7 +13,7 @@ var SCHEMA = {
   '취향': ['취향번호', '고객', '제품', '도정', '찹쌀', '콩 비율', '양(kg)', '소포장', '주기(일)', '판', '확정일'],
   '주문': ['주문번호', '접수번호', '고객', '곡식', '조합', '양(kg)', '곡식 금액', '소포장', '할인율', '할인 사유', '할인액', '배송비', '청구액',
           '상태', '작업일', '받을 날', '입금 기한', '입금 안내 횟수', '입금일', '송장', '피드백', '받는 분', '상태 바뀐 시각', '메모', '정기', '시험',
-          '결제수단', '결제 키', '결제 상태', '결제 시각', '취소 금액', '결제 비밀', '가상계좌', '경로'],
+          '결제수단', '결제 키', '결제 상태', '결제 시각', '취소 금액', '결제 비밀', '가상계좌', '경로', '품목 금액'],
   '연락': ['시각', '고객', '주문', '경로', '문자틀', '종류', '결과'],
   '곡식': ['코드', '제품', '상태', '부르는 이름', '한 줄', '맛', '요리', '보관', '수확', '단위(kg)', '가격(원/kg)', '단백질(g/100g)',
           '사진', '출처', '공개'],
@@ -464,6 +464,18 @@ function itemText_(it) {
 }
 function grainsText_(items) { return items.map(itemText_).join(', '); }
 function regularItems_(items) { return items.filter(function (it) { return it.repeat && it.repeat !== 'once' && Number(it.repeat) > 0; }); }
+// 품목(곡식)별 한 줄 — [{곡식(코드), 양(kg), 정가(원/kg × kg + 소포장비)}], 조합에 처음 나온 순서. 주문 받을 때 「품목 금액」으로 남긴다.
+function itemLines_(items, price, fee) {
+  var out = [], by = {};
+  items.forEach(function (it) {
+    if (!GRAIN_NAME[it.grain]) return;
+    var l = by[it.grain];
+    if (!l) { l = by[it.grain] = { '곡식': it.grain, '양(kg)': 0, '정가': 0 }; out.push(l); }
+    l['양(kg)'] += Number(it.size) * qty_(it);
+    l['정가'] += (price[it.grain] || 0) * Number(it.size) * qty_(it) + (it.subpack ? Number(fee[Number(it.size)] || 0) * qty_(it) : 0);
+  });
+  return out;
+}
 function byGrain_(items) { var m = {}; items.forEach(function (it) { m[it.grain] = (m[it.grain] || 0) + Number(it.size) * qty_(it); }); return m; }
 
 // ───────── 할인 (설계 4·9장) ─────────
@@ -540,6 +552,15 @@ function friendOrder_(o, p) {
   var t = now_(), items = items_(o), need = byGrain_(items), mill = millKg_(items);
   var amt = Number(String(p['금액'] === undefined ? '' : p['금액']).replace(/[^\d]/g, ''));
   o['곡식 금액'] = amt || ''; o['소포장'] = 0; o['할인율'] = 0; o['할인 사유'] = ''; o['할인액'] = 0; o['배송비'] = 0; o['청구액'] = amt || '';
+  // 품목별 몫 — 대표가 적은 금액을 그때 가격표 정가 비율로(정가가 없으면 kg 비율로) 나눠 지금 남긴다. 뒤에 다시 셈하지 않는다.
+  var price = {};
+  rows_('곡식').forEach(function (g) { price[g['코드']] = Number(g['가격(원/kg)'] || 0); });
+  var lines = itemLines_(items, price, pairs_(val_('subpack_fee', '')));
+  var w = lines.map(function (l) { return l['정가']; });
+  if (!w.some(function (x) { return x > 0; })) w = lines.map(function (l) { return l['양(kg)']; });
+  var amts = splitWon_(amt || null, w);
+  lines.forEach(function (l, i) { l['할인'] = 0; l['금액'] = amts[i]; });
+  o['품목 금액'] = lines.length ? JSON.stringify(lines) : '';
   var why = shortage_(items);
   if (!amt) why = why || '금액 없음';
   if (why) {
@@ -588,6 +609,9 @@ function price_(o, c, grains) {
   o['할인액'] = Math.round((grainSum + subSum) * d.rate / 100);
   o['배송비'] = Number(val_('shipping_fee', 0)) || 0;
   o['청구액'] = grainSum + subSum - o['할인액'] + o['배송비'];
+  var lines = itemLines_(items, price, fee), discs = splitWon_(o['할인액'], lines.map(function (l) { return l['정가']; }));
+  lines.forEach(function (l, i) { l['할인'] = discs[i]; l['금액'] = l['정가'] - discs[i]; });
+  o['품목 금액'] = lines.length ? JSON.stringify(lines) : '';
   return { n: n, why: d.why };
 }
 // 주문이 맺어진 때 고객 칸(○호·첫 주문일·회차)
@@ -1633,6 +1657,16 @@ var SUMMARY_TEST_NAME = '장부요약_시험.json';   // 시험 일꾼은 이 �
 function summaryName_() {
   return testMode_() || PropertiesService.getScriptProperties().getProperty('BOOK_ID') ? SUMMARY_TEST_NAME : SUMMARY_NAME;
 }
+// total(원)을 무게 w 비율로 나눔 — 원 단위로 반올림, 끝수는 마지막 몫에(합이 total 과 꼭 같게). total 이 null 이면 모두 null.
+function splitWon_(total, w) {
+  if (total === null || total === undefined) return w.map(function () { return null; });
+  var sum = w.reduce(function (s, x) { return s + x; }, 0), out = [], used = 0;
+  w.forEach(function (x, i) {
+    var v = i === w.length - 1 ? total - used : (sum > 0 ? Math.round(total * x / sum) : (i === 0 ? total : 0));
+    out.push(v); used += v;
+  });
+  return out;
+}
 var SUMMARY_STATUS = { '입금': '확정', '작업': '도정', '도착': '완료' };   // 장부 상태 → 보고 엔진 말(DONE = 확정·도정·발송·완료)
 
 function summary_() {
@@ -1652,27 +1686,45 @@ function summary_() {
   var custs = rows_('고객').filter(keep), cids = {};
   custs.forEach(function (c) { cids[String(c['고객번호'])] = true; });
 
-  var nth = {};
-  var orders = rows_('주문').filter(keep).map(function (o) {
-    var items = items_(o), grains = [];
-    items.forEach(function (it) { var g = GRAIN_NAME[it.grain]; if (g && grains.indexOf(g) < 0) grains.push(g); });
-    var rice = items.filter(function (it) { return it.grain === 'rice'; });
-    var kind = grains.length === 1 && rice.length ? (rice.some(function (it) { return Number(it.glutinous) > 0; }) ? '신동진·동진찰' : '신동진') : null;
+  // ★한 줄 = 품목(곡식) 하나. 장바구니로 여러 곡식을 산 주문은 곡식마다 한 줄, 「주문번호」는 같게(SUMMARY_SPEC 2026-11-17).
+  // 금액·할인은 ★주문 받을 때 장부 「품목 금액」에 남긴 값 그대로 옮긴다 — 여기서 가격표로 다시 셈하지 않는다(대표 11-18).
+  // 「품목 금액」이 없는 옛 주문: 곡식이 하나면 주문 금액·할인이 곧 그 품목 몫. 여럿이면 몫을 모르므로 금액·할인 null.
+  var nth = {}, orders = [];
+  rows_('주문').filter(keep).forEach(function (o) {
+    var items = items_(o), stored = null;
+    try { stored = o['품목 금액'] ? JSON.parse(o['품목 금액']) : null; } catch (e) { stored = null; }
     var n = null;
     if (LIVE.indexOf(o['상태']) >= 0 && !isFriend_(o) && o['고객']) n = nth[o['고객']] = (nth[o['고객']] || 0) + 1;
     var bill = num(o['청구액']), made = intakeAt[String(o['접수번호'])] || o['상태 바뀐 시각'];
     // 발송일 = 이 주문이 들어온 뒤의 마지막 「발송」 기록(시범 정리 뒤 주문번호가 다시 쓰여도 옛 기록을 잡지 않게)
     var sent = (shipped[String(o['주문번호'])] || []).filter(function (s) { return !made || toDate_(s) >= toDate_(made); }).pop();
-    return {
-      '주문일': day(made),
-      '곡식': grains.join('·') || null, '품종': kind,
-      '양(kg)': num(o['양(kg)']) !== null ? num(o['양(kg)']) : (items.length ? totalKg_(items) : null),
-      '금액(원)': bill === null ? null : bill - (num(o['배송비']) || 0),
-      '할인(원)': num(o['할인액']) || 0,
-      '상태': SUMMARY_STATUS[o['상태']] || o['상태'] || null,
-      '경로': o['경로'] || null, '고객': o['고객'] || null, '회차': n,
-      '입금 기한': day(o['입금 기한']), '도정일': day(o['작업일']), '발송일': day(sent)
-    };
+    var parts;
+    if (Array.isArray(stored) && stored.length) {
+      parts = stored.map(function (l) { return { grain: l['곡식'], kg: num(l['양(kg)']), amount: num(l['금액']), disc: num(l['할인']) }; });
+    } else {
+      parts = itemLines_(items, {}, {}).map(function (l) { return { grain: l['곡식'], kg: l['양(kg)'], amount: null, disc: null }; });
+      if (parts.length <= 1) {
+        var one = parts[0] || { grain: null, kg: null };
+        one.kg = num(o['양(kg)']) !== null ? num(o['양(kg)']) : one.kg;
+        one.amount = bill === null ? null : bill - (num(o['배송비']) || 0);
+        one.disc = num(o['할인액']) || 0;
+        parts = [one];
+      }
+    }
+    parts.forEach(function (p) {
+      var rice = items.filter(function (it) { return it.grain === 'rice'; });
+      var kind = p.grain === 'rice' && rice.length ? (rice.some(function (it) { return Number(it.glutinous) > 0; }) ? '신동진·동진찰' : '신동진') : null;
+      orders.push({
+        '주문번호': o['주문번호'] || null,
+        '주문일': day(made),
+        '곡식': p.grain ? (GRAIN_NAME[p.grain] || p.grain) : null, '품종': kind,
+        '양(kg)': p.kg === undefined ? null : p.kg,
+        '금액(원)': p.amount, '할인(원)': p.disc,
+        '상태': SUMMARY_STATUS[o['상태']] || o['상태'] || null,
+        '경로': o['경로'] || null, '고객': o['고객'] || null, '회차': n,
+        '입금 기한': day(o['입금 기한']), '도정일': day(o['작업일']), '발송일': day(sent)
+      });
+    });
   });
   var consents = [];
   rows_('동의').filter(function (a) { return cids[String(a['고객'])]; }).forEach(function (a) {

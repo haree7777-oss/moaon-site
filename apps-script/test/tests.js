@@ -298,7 +298,7 @@ ok('purgeTest → 그 고객 연락·동의 없음', !rows_('연락').some(funct
 // 28. 머리줄 — 끝에 새 칸이 생긴 옛 장부도 setup 이 칸만 채움
 var oldHead = SCHEMA['주문'].slice(0, -10), sh = __book.getSheetByName('주문');
 sh.data[0] = oldHead.slice(); setup();
-ok('옛 머리줄 → 정기·시험·결제·경로 칸 채움', sh.data[0].slice(-10).join() === '정기,시험,결제수단,결제 키,결제 상태,결제 시각,취소 금액,결제 비밀,가상계좌,경로', sh.data[0].slice(-10).join());
+ok('옛 머리줄 → 정기·시험·결제·경로·품목 금액 칸 채움', sh.data[0].slice(-11).join() === '정기,시험,결제수단,결제 키,결제 상태,결제 시각,취소 금액,결제 비밀,가상계좌,경로,품목 금액', sh.data[0].slice(-11).join());
 ok('설정 설명 — 할인 기준 구매금액(배송비 제외)', /구매금액\(주문 상품 금액, 배송비 제외\)/.test(setting_('loyalty_rate')['설명']));
 
 // 29. 결제 — 남은 양 확인 두 번, 자리 잡기, 수량, 금액은 규칙 일꾼이 정함
@@ -462,6 +462,8 @@ ok('콩만 → 입금확인에도 도정일 줄 없음', sent('01000000055').fil
 var f0 = intake({ '경로': '지인', '원문': '지인 주문 시험지인 010-0000-0056 쌀 20kg 찹쌀10% 주소 시험시 금액 70,000원', '이름': '시험지인', '연락처': '01000000056', '주소': '시험시 6', mode: 'order', items: [rice(10, 20)], '금액': '70,000원' });
 var of6 = order(f0['주문번호']);
 ok('지인 주문 — 금액은 대표 값 그대로·할인 없음·확정·재고 잡음', f0['상태'] === '확정' && of6['청구액'] === 70000 && of6['할인액'] === 0 && of6['경로'] === '지인' && cust('01000000056')['유형'] === '지인' && !cust('01000000056')['두두 호'], JSON.stringify([f0['상태'], of6['청구액'], of6['할인액'], of6['경로']]));
+var pf6 = JSON.parse(of6['품목 금액'] || '[]');
+ok('지인 주문도 품목 금액 남김(대표 금액 그대로·할인 0)', pf6.length === 1 && pf6[0]['곡식'] === 'rice' && pf6[0]['금액'] === 70000 && pf6[0]['할인'] === 0 && pf6[0]['양(kg)'] === 20, of6['품목 금액']);
 ok('지인 주문은 회차에 안 셈', liveCount_(cust('01000000056')['고객번호']) === 0);
 at(2027, 1, 20, 10); checkDeadlines();
 ok('지인 주문은 입금 기한·자동 취소 없음', order(f0['주문번호'])['상태'] === '확정');
@@ -620,7 +622,30 @@ ok('장부요약 첫 쓰기(시험 일꾼 → 장부요약_시험.json, 실제 �
 var sj = __drive['장부요약_시험.json'].content, S = JSON.parse(sj);
 ok('장부요약 칸 여덟', ['만든 시각', '주문', '고객', '동의', '재고', '접수', '처리 기록 마지막', '설정'].every(function (k) { return k in S; }) && /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(S['만든 시각']), Object.keys(S).join(','));
 var so = S['주문'][0];
-ok('주문 줄 칸(SPEC 그대로)', ['주문일', '곡식', '품종', '양(kg)', '금액(원)', '할인(원)', '상태', '경로', '고객', '회차', '입금 기한', '도정일', '발송일'].every(function (k) { return k in so; }) && Object.keys(so).length === 13, Object.keys(so).join(','));
+ok('주문 줄 칸(SPEC 그대로)', ['주문번호', '주문일', '곡식', '품종', '양(kg)', '금액(원)', '할인(원)', '상태', '경로', '고객', '회차', '입금 기한', '도정일', '발송일'].every(function (k) { return k in so; }) && Object.keys(so).length === 14, Object.keys(so).join(','));
+ok('곡식을 붙이지 않음(한 줄 = 곡식 하나)', S['주문'].every(function (x) { return x['곡식'] === null || x['곡식'] === '두두쌀' || x['곡식'] === '두두콩'; }), JSON.stringify(S['주문'].map(function (x) { return x['곡식']; })));
+var o3 = order(r3['주문번호']), l3 = S['주문'].filter(function (x) { return x['주문번호'] === o3['주문번호']; });
+var l3r = l3.filter(function (x) { return x['곡식'] === '두두쌀'; })[0], l3s = l3.filter(function (x) { return x['곡식'] === '두두콩'; })[0];
+ok('쌀+콩 주문 → 두 줄·같은 주문번호·품종은 쌀 줄에만', l3.length === 2 && l3r && l3s && l3r['품종'] === '신동진·동진찰' && l3s['품종'] === null && l3r['양(kg)'] === 10 && l3s['양(kg)'] === 5, JSON.stringify(l3));
+ok('나눈 금액·할인 합 = 주문(배송비 뺌)', l3r['금액(원)'] + l3s['금액(원)'] === o3['청구액'] - (Number(o3['배송비']) || 0) && l3r['할인(원)'] + l3s['할인(원)'] === (Number(o3['할인액']) || 0), JSON.stringify([l3r['금액(원)'], l3s['금액(원)'], o3['청구액'], o3['배송비'], o3['할인액']]));
+var pl3 = JSON.parse(o3['품목 금액'] || '[]');
+ok('주문 받을 때 「품목 금액」 남김(쌀 40,000·콩 30,000)', pl3.length === 2 && pl3[0]['곡식'] === 'rice' && pl3[0]['정가'] === 40000 && pl3[1]['곡식'] === 'soy' && pl3[1]['정가'] === 30000 && pl3[1]['양(kg)'] === 5, o3['품목 금액']);
+ok('장부요약은 남긴 값 그대로', l3r['금액(원)'] === pl3[0]['금액'] && l3r['할인(원)'] === pl3[0]['할인'] && l3s['금액(원)'] === pl3[1]['금액'] && l3s['할인(원)'] === pl3[1]['할인'] && l3r['회차'] === l3s['회차'] && l3r['상태'] === l3s['상태'], JSON.stringify([l3, pl3]));
+var withLines = rows_('주문').filter(function (o) { return o['품목 금액']; });
+ok('품목 금액 합 = 주문(정가·할인·금액, 끝수까지)', withLines.length > 5 && withLines.every(function (o) {
+  var L = JSON.parse(o['품목 금액']), sum = function (k) { return L.reduce(function (s, l) { return s + (Number(l[k]) || 0); }, 0); };
+  return isFriend_(o) ? sum('금액') === Number(o['청구액']) && sum('할인') === 0
+                      : sum('정가') === Number(o['곡식 금액']) + Number(o['소포장'] || 0) && sum('할인') === Number(o['할인액']) && sum('금액') === Number(o['청구액']) - Number(o['배송비'] || 0);
+}) && withLines.some(function (o) { return Number(o['할인액']) > 0; }), withLines.length);
+var riceRow = rows_('곡식').filter(function (g) { return g['코드'] === 'rice'; })[0], ricePrice = riceRow['가격(원/kg)'];
+riceRow['가격(원/kg)'] = Number(ricePrice) + 1000; save_('곡식', riceRow);
+var l3after = summary_()['주문'].filter(function (x) { return x['주문번호'] === o3['주문번호']; });
+riceRow['가격(원/kg)'] = ricePrice; save_('곡식', riceRow);
+ok('가격표가 바뀌어도 지난 주문 줄은 그대로', JSON.stringify(l3after) === JSON.stringify(l3), JSON.stringify(l3after));
+var keep3 = o3['품목 금액']; o3['품목 금액'] = ''; save_('주문', o3);
+var l3old = summary_()['주문'].filter(function (x) { return x['주문번호'] === o3['주문번호']; });
+o3['품목 금액'] = keep3; save_('주문', o3);
+ok('품목 금액 없는 옛 여러 곡식 주문 → 두 줄·금액·할인 null(다시 셈 안 함)', l3old.length === 2 && l3old.every(function (x) { return x['금액(원)'] === null && x['할인(원)'] === null; }) && l3old[1]['양(kg)'] === 5, JSON.stringify(l3old));ok('splitWon_ 끝수·null·무게 0', JSON.stringify(splitWon_(100, [1, 1, 1])) === '[33,33,34]' && JSON.stringify(splitWon_(null, [1, 2])) === '[null,null]' && JSON.stringify(splitWon_(50, [0, 0])) === '[50,0]');
 ok('이름·연락처·주소·입금자명 없음', !/시험[일이삼사영]|0100000|시험시|시험로|입금자|"이름"|"연락처"|"주소"/.test(sj), sj.match(/시험[^"]{0,10}|0100000\d+/));
 var sts = S['주문'].map(function (o) { return o['상태']; });
 ok('상태는 보고 엔진 말로(입금→확정·작업→도정·도착→완료)', sts.indexOf('입금') < 0 && sts.indexOf('작업') < 0 && sts.indexOf('도착') < 0 && sts.indexOf('완료') >= 0 && sts.indexOf('확정') >= 0, JSON.stringify(sts));

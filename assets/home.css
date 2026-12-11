@@ -125,35 +125,10 @@ h1,h2,h3{margin:0;font-family:var(--serif);font-weight:400;color:var(--green);li
 .contact{background:var(--green);color:#E9EEE8}
 .contact .sec-title{color:var(--white)}
 .contact .lead{color:#D5DDD4}
-.reach{display:flex;flex-wrap:wrap;gap:10px;margin:28px 0 36px}
+.reach{display:flex;flex-wrap:wrap;gap:10px;margin-top:32px}
 .reach .btn{background:var(--white);color:var(--green);border-color:var(--white)}
 .reach .btn:hover{background:var(--cream)}
 .reach .btn svg{width:18px;height:18px}
-.form{background:var(--white);color:var(--ink);border-radius:14px;padding:28px 20px;display:grid;gap:20px}
-@media(min-width:768px){.form{padding:40px}}
-.row2{display:grid;gap:20px}
-@media(min-width:768px){.row2{grid-template-columns:1fr 1fr}}
-.field{display:grid;gap:8px;font-weight:600;font-size:15px}
-.field .opt{font-weight:400;color:var(--ink-3);font-size:13px;margin-left:4px}
-.field input,.field textarea{width:100%;font:400 16px/1.5 var(--sans);color:var(--ink);background:var(--white);border:1px solid #CFC8B8;border-radius:8px;padding:12px 14px;min-height:50px}
-.field textarea{min-height:150px;resize:vertical}
-.field input:focus,.field textarea:focus{outline:2px solid var(--green);outline-offset:0;border-color:var(--green)}
-fieldset{border:0;margin:0;padding:0;min-width:0}
-legend{font-weight:600;font-size:15px;margin-bottom:10px;padding:0}
-.types{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-@media(min-width:768px){.types{grid-template-columns:repeat(4,1fr)}}
-.types label{position:relative;cursor:pointer}
-.types input{position:absolute;opacity:0;inset:0;margin:0}
-.types span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:52px;padding:8px 10px;border:1px solid #CFC8B8;border-radius:8px;font-size:15px;line-height:1.35}
-.types input:checked+span{border-color:var(--green);background:var(--green-l);color:var(--green);font-weight:600;box-shadow:inset 0 0 0 1px var(--green)}
-.types input:focus-visible+span{outline:2px solid var(--gold-d);outline-offset:2px}
-.note{font-size:13px;line-height:1.65;color:var(--ink-3);background:var(--cream);border-radius:8px;padding:12px 14px}
-.note a{color:var(--ink-2)}
-.err{color:var(--red);font-size:14px;font-weight:600}
-.trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-.sent{background:var(--white);color:var(--ink);border-radius:14px;padding:36px 24px;text-align:center}
-.sent b{display:block;font:400 22px/1.4 var(--serif);color:var(--green);margin-bottom:10px}
-.sent p{color:var(--ink-2)}
 
 /* 바닥글 */
 .foot{background:var(--cream-2);color:var(--ink-2);font-size:14px;line-height:1.8;padding:44px 0 36px}

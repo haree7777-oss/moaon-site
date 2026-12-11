@@ -1,0 +1,20 @@
+/* 시험판 — PC(960px 이상)는 메뉴를 누르면 섹션이 좌우로 넘어간다. 폰은 지금처럼 세로 스크롤(이 파일은 PC에서만 일한다).
+   pager.js 가 PC 폭일 때 <html class="pager-on"> 을 붙인다. 스크립트가 없으면 세로 그대로. */
+html.pager-on,html.pager-on body{height:100%;overflow:hidden}
+html.pager-on{scroll-padding-top:0}
+html.pager-on main{position:relative;height:calc(100vh - var(--head));height:calc(100dvh - var(--head));overflow:hidden;overflow:clip}
+html.pager-on .track{display:flex;height:100%;transition:transform .28s cubic-bezier(.2,.7,.3,1);will-change:transform}
+html.pager-on .track.still{transition:none}
+html.pager-on .track>section{flex:0 0 100%;min-width:0;height:100%;overflow-y:auto;overscroll-behavior:contain;outline:0}
+/* 긴 섹션은 안에서 세로 스크롤 — 바닥글은 지금 보는 섹션 끝에 붙는다(pager.js) */
+html.pager-on .track>section{display:flex;flex-direction:column}
+html.pager-on .track>section>*{flex-shrink:0}
+html.pager-on .track>section.sec{padding-bottom:0}
+html.pager-on .track>section.sec>.wrap{margin-bottom:var(--sec)}   /* 섹션 아래 여백은 바닥글 앞에 */
+html.pager-on .track>section>.foot{margin-top:auto}   /* 짧은 섹션도 바닥글은 화면 맨 아래 */
+html.pager-on #home .hero-img img{height:min(56vh,600px)}
+html.pager-on .about .sec-title{top:32px}
+@media(prefers-reduced-motion:reduce){html.pager-on .track{transition:none}}
+/* #about 주소도 모아온 섹션 맨 위로(폰·PC 모두) */
+#moaon{position:relative}
+#moaon>.anchor{position:absolute;top:0;left:0;width:1px;height:1px}

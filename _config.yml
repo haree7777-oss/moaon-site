@@ -13,7 +13,6 @@ exclude:
   - doodoo/order
   - doodoo/my
   - member
-  - test
   - assets/shop.js
   - assets/order-config.js
   - assets/style.css

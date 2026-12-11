@@ -11,7 +11,7 @@
 
   // ── 주소에 #섹션이 붙어 들어오면(옛 주소 /moaon/ 등에서 넘어옴) 글꼴·이미지가 다 불러진 뒤 그 자리로 다시 맞춘다
   if (location.hash.length > 1) {
-    var fix = function () { var t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+    var fix = function () { if (document.documentElement.classList.contains('pager-on')) return; var t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView({ behavior: 'instant', block: 'start' }); };
     window.addEventListener('load', function () { fix(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fix); });
   }
 

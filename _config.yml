@@ -19,3 +19,5 @@ exclude:
   - assets/style.css
   - assets/site.js
   - assets/photos
+  # 개인정보 처리방침 — 연락 양식을 없애 지금 글이 사실과 안 맞음(대표 2026-12-12). 법인관리 확인 뒤 이 줄을 지우고 바닥글 링크를 되살린다. 글은 privacy/index.html 에 보존.
+  - privacy

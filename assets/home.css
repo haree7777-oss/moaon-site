@@ -1,6 +1,7 @@
 /* 모아온 홈페이지(알리기·연락 창구·공고) — 기획 8장이 정본. 판매형 화면의 style.css 와 따로 쓴다.
    색: 미색 바탕 · 초록(메뉴·제목·주요 단추) · 금(구분선·작은 강조, 아껴 씀). 제목 MaruBuri · 본문·메뉴 Pretendard. */
 :root{
+  color-scheme:only light;   /* 밝은 화면 전용 — 폰 다크모드가 색을 뒤집지 않게(기획 4장) */
   --cream:#F6F3EC; --cream-2:#EEE9DD; --white:#FFFFFF;
   --green:#243D30; --green-d:#1B2F25; --green-l:#E7ECE6;
   --gold:#C5A66A; --gold-d:#8A6A35;
@@ -95,9 +96,6 @@ h1,h2,h3{margin:0;font-family:var(--serif);font-weight:400;color:var(--green);li
 .blocks{margin-top:36px;display:grid;gap:28px}
 .blocks h3{font-size:19px;margin-bottom:8px}
 .blocks p{color:var(--ink-2)}
-.career{margin-top:36px;border-left:2px solid var(--gold);padding:4px 0 4px 18px}
-.career .cap{display:block;font-size:13px;font-weight:600;color:var(--gold-d);margin-bottom:4px;letter-spacing:.02em}
-.career p{color:var(--ink-2);font-size:15px}
 
 /* 03 사업소개 */
 .biz{list-style:none;margin:0;padding:0;display:grid;gap:28px}
@@ -112,7 +110,9 @@ h1,h2,h3{margin:0;font-family:var(--serif);font-weight:400;color:var(--green);li
 .dd{display:grid;gap:36px}
 @media(min-width:960px){.dd{grid-template-columns:1fr 1fr;gap:64px;align-items:center}}
 .dd-logos{display:flex;gap:12px;align-items:center;margin-bottom:28px}
-.dd-logos img{background:var(--white);border:1px solid var(--line);border-radius:8px;padding:8px;height:64px;width:auto}
+/* 로고는 늘 미색 바탕 위(기획 4장) — 로고 파일의 흰 바탕을 곱하기로 미색에 녹인다. 파일은 고치지 않음 */
+.dd-logos span{display:block;background:var(--cream);border:1px solid var(--line);border-radius:8px;padding:8px;isolation:isolate}
+.dd-logos img{display:block;height:64px;width:auto;mix-blend-mode:multiply}
 @media(min-width:1100px){.dd-logos img{height:76px}}
 .grains{margin:28px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
 .grains li{display:flex;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}

@@ -97,3 +97,6 @@ var __drive = {};
 var DriveApp = { getFolderById: function (id) { return {
   getFilesByName: function (n) { var f = __drive[n] ? [{ setContent: function (c) { __drive[n].content = c; __drive[n].writes++; } }] : []; return { hasNext: function () { return f.length > 0; }, next: function () { return f.shift(); } }; },
   createFile: function (n, c) { __drive[n] = { content: c, writes: 1, folder: id }; } }; } };
+// 연락 양식 — 대표 메일 흉내(보낸 것만 모아 둠)
+var __mails = [];
+var MailApp = { sendEmail: function (m) { __mails.push(m); } };

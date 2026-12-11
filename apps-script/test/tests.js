@@ -669,5 +669,19 @@ var DriveWas = DriveApp; DriveApp = { getFolderById: function () { throw new Err
 ok('드라이브 실패 → false·처리 기록 실패', writeSummary() === false && rows_('처리 기록').filter(function (x) { return x['무엇'] === '장부요약' && x['결과'] === '실패'; }).length === 1);
 DriveApp = DriveWas;
 
-ok('처리 기록에 실패 없음(일부러 낸 것 말고)', rows_('처리 기록').filter(function (x) { return x['결과'] === '실패' && x['무엇'] !== 'doPost' && x['무엇'] !== '시험 실패' && x['무엇'] !== '장부요약'; }).length === 0,
+// 홈페이지 연락 양식(홈페이지개편 2026-12-12) — 접수 한 줄 + 대표 메일, 고객·문자 없음
+var custBefore = rows_('고객').length, sendBefore = rows_('연락').length;
+var cr = JSON.parse(doPost({ postData: { contents: JSON.stringify({ kind: 'contact', '종류': '곡물 공급 및 거래', '이름': '시험바이어', '업체': '시험식당', '연락처': '010-0000-1234', '내용': '쌀 도매 문의', test: true }) } }).text);
+var cl = last('접수');
+ok('연락 양식 → 접수 한 줄', cr.ok && cl['경로'] === '홈페이지 연락' && cl['연락처'] === '01000001234' && cl['메모'] === '곡물 공급 및 거래 · 시험식당' && cl['시험'] === 'Y', JSON.stringify(cr) + JSON.stringify(cl));
+ok('연락 양식 → 대표 메일([시험]·내용)', __mails.length === 1 && __mails[0].to === 'owner@test' && __mails[0].subject === '[시험] [모아온 홈페이지] 곡물 공급 및 거래 — 시험바이어 (시험식당)' && /쌀 도매 문의/.test(__mails[0].body) && !__mails[0].replyTo, JSON.stringify(__mails[0]));
+ok('연락 양식 → 고객·문자 안 만듦', rows_('고객').length === custBefore && rows_('연락').length === sendBefore);
+var ce = contact({ '종류': '아무거나', '이름': '시험', '연락처': 'buyer@example.com', '내용': '협업' });
+ok('이메일 연락처 → 그대로·답장 주소, 모르는 종류는 기타 이야기', ce.ok && last('접수')['연락처'] === 'buyer@example.com' && __mails[1].replyTo === 'buyer@example.com' && last('접수')['메모'] === '기타 이야기' && last('접수')['시험'] === '');
+ok('빈 칸이면 안 받음', contact({ '이름': '시험', '연락처': '', '내용': 'x' }).ok === false && contact({ '이름': '', '연락처': '01000000000', '내용': 'x' }).ok === false);
+var MailWas = MailApp; MailApp = { sendEmail: function () { throw new Error('시험 — 메일 실패'); } };
+ok('메일 실패해도 접수는 남음', contact({ '종류': '농작업 대행', '이름': '시험', '연락처': '01000000001', '내용': '로터리' }).ok === true && last('처리 기록')['무엇'] === '연락 양식 메일' && last('처리 기록')['결과'] === '실패');
+MailApp = MailWas;
+
+ok('처리 기록에 실패 없음(일부러 낸 것 말고)', rows_('처리 기록').filter(function (x) { return x['결과'] === '실패' && x['무엇'] !== 'doPost' && x['무엇'] !== '시험 실패' && x['무엇'] !== '장부요약' && x['무엇'] !== '연락 양식 메일'; }).length === 0,
    JSON.stringify(rows_('처리 기록').filter(function (x) { return x['결과'] === '실패'; })));

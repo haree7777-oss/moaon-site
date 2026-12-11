@@ -416,6 +416,32 @@ function intake(p) {
   });
 }
 
+// ───────── 입구: 홈페이지 연락 양식 (홈페이지개편 2026-12-12 — 기획 3장) ─────────
+// { kind:'contact', 종류, 이름, 업체, 연락처(휴대폰 또는 이메일), 내용, test } → 「접수」에 한 줄 + 대표 메일 알림.
+// 고객·관심 시트는 만들지 않고 문자도 보내지 않는다(판매 없는 홈페이지 — 대표가 직접 연락). 보관: 마지막 연락 1년 뒤 지움(처리방침 2번).
+var CONTACT_TYPES = ['곡물 공급 및 거래', '농작업 대행', '사업 및 협업', '기타 이야기'];
+function contact(p) {
+  function cut(s, n) { return String(s || '').trim().slice(0, n); }
+  var name = cut(p['이름'], 50), org = cut(p['업체'], 100), reach = cut(p['연락처'], 100), text = cut(p['내용'], 2000);
+  var type = CONTACT_TYPES.indexOf(p['종류']) >= 0 ? p['종류'] : '기타 이야기';
+  if (!name || !reach || !text) return { ok: false, msg: '이름·연락처·내용을 적어 주세요' };
+  var mail = /@/.test(reach), test = p.test ? 'Y' : '';
+  var rec = withLock_(function () {
+    return append_('접수', { '접수번호': nextId_('접수', 'R', 5), '시각': now_(), '경로': '홈페이지 연락',
+                             '원문': JSON.stringify({ '종류': type, '업체': org, '내용': text }), '이름': name,
+                             '연락처': mail ? reach : phone_(reach), '처리상태': '새로', '메모': type + (org ? ' · ' + org : ''), '시험': test });
+  });
+  try {
+    var to = PropertiesService.getScriptProperties().getProperty('OWNER_EMAIL') || Session.getEffectiveUser().getEmail();
+    var msg = { to: to, subject: (test ? '[시험] ' : '') + '[모아온 홈페이지] ' + type + ' — ' + name + (org ? ' (' + org + ')' : ''),
+                body: ['문의 종류: ' + type, '이름: ' + name, '업체명: ' + (org || '-'), '연락처: ' + reach, '접수번호: ' + rec['접수번호'], '', text].join('\n') };
+    if (mail) msg.replyTo = reach;
+    MailApp.sendEmail(msg);
+    log_('연락 양식', rec['접수번호'], '메일 보냄');
+  } catch (err) { log_('연락 양식 메일', rec['접수번호'], '실패', String(err)); }   // 메일이 안 가도 접수 줄은 남는다
+  return { ok: true, 접수번호: rec['접수번호'] };
+}
+
 var BULK_TYPE = { '식당·가게': '식당·가게', '단체·급식': '단체', '가정(많은 양)': '가정', '기타': '가정' };
 function customer_(p, tel, t, route, test) {
   var type = p.kind === 'bulk' ? (BULK_TYPE[p['유형']] || '가정') : route === '지인' ? '지인' : (p['유형'] || '가정');
@@ -1637,6 +1663,7 @@ function doPost(e) {
     else if (p.kind === 'lookup') body = lookup(p.tel, p.no);
     else if (p.kind === 'cancel') body = cancelMine(p.tel, p.no);
     else if (p.kind === 'pause') body = pauseMine(p.tel, p.no);
+    else if (p.kind === 'contact') body = contact(p);
     else if (p.kind === 'order' && !on_('order') && !p.test) body = { ok: false, closed: true };   // 판매 시작 전엔 시험 주문만
     else body = intake(p);
   } catch (err) {

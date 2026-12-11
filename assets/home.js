@@ -20,6 +20,12 @@ var HOME = {
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
   }
 
+  // ── 주소에 #섹션이 붙어 들어오면(옛 주소 /moaon/ 등에서 넘어옴) 글꼴·이미지가 다 불러진 뒤 그 자리로 다시 맞춘다
+  if (location.hash.length > 1) {
+    var fix = function () { var t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+    window.addEventListener('load', function () { fix(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fix); });
+  }
+
   // ── 지금 보는 섹션을 메뉴에 표시(첫 화면만)
   var links = Array.prototype.slice.call(document.querySelectorAll('.menu a[href^="/#"]'));
   if (links.length && 'IntersectionObserver' in window) {

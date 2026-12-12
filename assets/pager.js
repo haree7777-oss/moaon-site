@@ -1,4 +1,4 @@
-// 시험판 — PC는 섹션 좌우 넘김, 폰은 세로 스크롤. 섹션 주소(#moaon·#about·#business·#doodoo·#contact)로 들어오면 그 섹션이 바로 열린다.
+// PC(960px 이상)는 메뉴를 누르면 섹션이 좌우로 넘어가고, 폰은 세로 스크롤(대표 2026-12-12). 섹션 주소(#moaon·#about·#business·#doodoo·#contact)로 들어오면 그 섹션이 바로 열린다.
 (function () {
   var pc = window.matchMedia('(min-width:960px)');
   var main = document.getElementById('main'), track = main && main.querySelector('.track'), foot = document.querySelector('footer.foot');

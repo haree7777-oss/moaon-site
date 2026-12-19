@@ -23,4 +23,30 @@
       if (el.dataset.end && el.dataset.end < today) { past.querySelector('.notice-items').appendChild(el); past.hidden = false; }
     });
   }
+
+  // ── 연락하기 [번호 복사]·[주소 복사](PC·마우스 화면) — 복사하면 「복사했습니다」 잠깐 표시
+  var said = document.querySelector('#contact .copied'), sayT;
+  function copyOld(t) {
+    return new Promise(function (ok, no) {
+      var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy') ? ok() : no(); } catch (e) { no(e); }
+      document.body.removeChild(ta);
+    });
+  }
+  function copyText(t) {   // 새 방식이 막히면 예전 방식으로 한 번 더
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).catch(function () { return copyOld(t); });
+    return copyOld(t);
+  }
+  document.querySelectorAll('#contact button.copy').forEach(function (b) {
+    var label = b.textContent;
+    b.addEventListener('click', function () {
+      copyText(b.getAttribute('data-copy')).then(function () {
+        b.textContent = '복사했습니다';
+        if (said) said.textContent = b.getAttribute('data-copy') + ' — 복사했습니다';
+        clearTimeout(sayT);
+        sayT = setTimeout(function () { b.textContent = label; if (said) said.textContent = ''; }, 1800);
+      }, function () { if (said) said.textContent = '복사가 되지 않았습니다. 글자를 선택해 복사해 주세요.'; });
+    });
+  });
 })();

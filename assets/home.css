@@ -108,6 +108,7 @@ h1,h2,h3{margin:0;font-family:var(--serif);font-weight:400;color:var(--green);li
 @media(min-width:1100px){.about .sec-title{font-size:34px}}   /* 큰 제목 두 줄 그대로(문안 02) */
 
 /* 03 사업소개 */
+.biz-lead{margin:-4px 0 32px}
 .biz{list-style:none;margin:0;padding:0;display:grid;gap:28px}
 @media(min-width:768px){.biz{grid-template-columns:repeat(3,1fr);gap:24px}}
 .biz li{background:var(--cream);border-radius:var(--r);overflow:hidden}
@@ -139,6 +140,23 @@ h1,h2,h3{margin:0;font-family:var(--serif);font-weight:400;color:var(--green);li
 .reach .btn{background:var(--white);color:var(--green);border-color:var(--white)}
 .reach .btn:hover{background:var(--cream)}
 .reach .btn svg{width:18px;height:18px}
+/* 연락하기(대표 2026-12-20): 문의 분야는 누를 수 없는 목록 — 단추 모양 아님 */
+.topics-h{margin-top:36px;font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--gold)}
+.topics{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 22px;color:#E9EEE8;font-size:16px}
+.topics li::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--gold);vertical-align:middle;margin-right:9px;position:relative;top:-2px}
+/* 번호·주소는 어디서나 글자로 크게 */
+.reach-info{margin:36px 0 0;display:grid;gap:18px}
+.reach-info>div{border-top:1px solid rgba(255,255,255,.18);padding-top:16px}
+.reach-info dt{font-size:13px;color:#C9D3C8;margin-bottom:4px}
+.reach-info dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.reach-info .big{font:600 26px/1.3 var(--sans);color:var(--white);letter-spacing:.01em;overflow-wrap:anywhere}
+@media(min-width:1100px){.reach-info .big{font-size:30px}}
+.reach-info .copy{background:transparent;color:var(--white);border-color:rgba(255,255,255,.55)}
+.reach-info .copy:hover{background:rgba(255,255,255,.1)}
+.copied{min-height:1.6em;margin-top:12px;font-size:14px;color:var(--gold)}
+/* 폰·PC 구분은 화면 너비가 아니라 터치/마우스로 — 터치 화면이면 전화·문자·이메일 셋(같은 무게), 아니면 복사 + 메일 보내기 */
+.touch-only{display:none !important}
+@media(pointer:coarse){.touch-only{display:inline-flex !important}.mouse-only{display:none !important}.reach .btn{flex:1 1 0;min-width:0;padding:0 10px}}
 
 /* 바닥글 */
 .foot{background:var(--cream-2);color:var(--ink-2);font-size:14px;line-height:1.8;padding:44px 0 36px}

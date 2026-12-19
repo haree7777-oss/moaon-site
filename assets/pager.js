@@ -61,6 +61,35 @@
   window.addEventListener('hashchange', function () { setTimeout(onScroll, 60); });
   window.addEventListener('popstate', function () { setTimeout(onScroll, 60); });
 
+
+  // 폰: 연락하기로 가면 단추(전화·문자·이메일)가 화면 아래로 잘리지 않게 — 단추가 보일 만큼만 더 올린다(작은 화면이면 제목보다 단추 먼저)
+  function fitContact(smooth) {
+    if (document.documentElement.classList.contains('pager-on')) return;
+    var c = document.getElementById('contact'); if (!c) return;
+    var bs = Array.prototype.filter.call(c.querySelectorAll('.reach .btn'), function (b) { return b.offsetParent; });
+    var keep = c.querySelector('.lead') || c.querySelector('h2'); if (!bs.length || !keep) return;   // 아주 작은 화면이면 제목은 넘기고 소개 문장부터
+    var head = (document.querySelector('header') || {}).offsetHeight || 60;
+    var need = bs[bs.length - 1].getBoundingClientRect().bottom + 12 - window.innerHeight;   // 더 올려야 하는 만큼
+    var room = keep.getBoundingClientRect().top - head - 8;                                   // 소개 문장이 머리 밑에 숨지 않는 한도
+    var by = Math.min(need, room);
+    if (by > 1) window.scrollBy({ top: by, behavior: smooth ? 'smooth' : 'auto' });
+  }
+  function afterScroll(fn) {   // 부드러운 이동이 멈춘 뒤에 한 번
+    var done = false, t;
+    function go() { if (done) return; done = true; window.removeEventListener('scroll', wait); fn(); }
+    function wait() { clearTimeout(t); t = setTimeout(go, 160); }
+    window.addEventListener('scroll', wait, { passive: true });
+    t = setTimeout(go, 400);
+  }
+  function toContactSoon() { if (location.hash === '#contact') afterScroll(function () { fitContact(false); }); }
+  window.addEventListener('hashchange', toContactSoon);
+  window.addEventListener('load', function () { setTimeout(toContactSoon, 120); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { setTimeout(toContactSoon, 150); });
+  // 이미 #contact 인 채로 연락하기를 또 누르면 hashchange 가 없으니 직접
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href="#contact"]');
+    if (a && location.hash === '#contact' && !document.documentElement.classList.contains('pager-on')) afterScroll(function () { fitContact(false); });
+  });
   // 섹션 링크(메뉴·단추·바닥글): PC는 넘기고 주소만 바꾼다. 폰은 보통 링크(세로 이동)
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href^="#"]');

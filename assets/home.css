@@ -157,6 +157,18 @@ h1,h2,h3{margin:0;font-family:var(--serif);font-weight:400;color:var(--green);li
 /* 폰·PC 구분은 화면 너비가 아니라 터치/마우스로 — 터치 화면이면 전화·문자·이메일 셋(같은 무게), 아니면 복사 + 메일 보내기 */
 .touch-only{display:none !important}
 @media(pointer:coarse){.touch-only{display:inline-flex !important}.mouse-only{display:none !important}.reach .btn{flex:1 1 0;min-width:0;padding:0 10px}}
+/* 폰(세로 스크롤): 메뉴를 누르면 섹션 위 여백을 조금 넘겨 내용이 머리 바로 아래에 오게(대표 2026-12-20) */
+html:not(.pager-on) main section.sec[id]{scroll-margin-top:calc(var(--sec) * -0.6)}
+html:not(.pager-on) #moaon>.anchor{top:calc(var(--sec) * 0.6)}
+/* 폰 연락하기: 키 작은 화면에서도 단추까지 한 화면에 들어오게 간격을 줄이고, 단추 글은 좁으면 두 줄 */
+@media(max-width:767px){
+  .contact .topics-h{margin-top:24px}
+  .reach-info{margin-top:22px;gap:10px}
+  .reach-info>div{padding-top:10px}
+  .reach-info .big{font-size:24px}
+  .contact .reach{margin-top:20px}
+}
+@media(pointer:coarse){.reach .btn{white-space:normal;text-align:center;line-height:1.25;padding:6px 8px;font-size:15px}}
 
 /* 바닥글 */
 .foot{background:var(--cream-2);color:var(--ink-2);font-size:14px;line-height:1.8;padding:44px 0 36px}

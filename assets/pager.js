@@ -69,7 +69,8 @@
     var bs = Array.prototype.filter.call(c.querySelectorAll('.reach .btn'), function (b) { return b.offsetParent; });
     var keep = c.querySelector('.lead') || c.querySelector('h2'); if (!bs.length || !keep) return;   // 아주 작은 화면이면 제목은 넘기고 소개 문장부터
     var head = (document.querySelector('header') || {}).offsetHeight || 60;
-    var need = bs[bs.length - 1].getBoundingClientRect().bottom + 12 - window.innerHeight;   // 더 올려야 하는 만큼
+    var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;   // 브라우저 막대를 뺀, 실제로 보이는 높이
+    var need = bs[bs.length - 1].getBoundingClientRect().bottom + 28 - vh;   // 더 올려야 하는 만큼
     var room = keep.getBoundingClientRect().top - head - 8;                                   // 소개 문장이 머리 밑에 숨지 않는 한도
     var by = Math.min(need, room);
     if (by > 1) window.scrollBy({ top: by, behavior: smooth ? 'smooth' : 'auto' });

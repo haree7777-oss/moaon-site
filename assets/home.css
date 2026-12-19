@@ -169,6 +169,13 @@ html:not(.pager-on) #moaon>.anchor{top:calc(var(--sec) * 0.6)}
   .contact .reach{margin-top:20px}
 }
 @media(pointer:coarse){.reach .btn{white-space:normal;text-align:center;line-height:1.25;padding:6px 8px;font-size:15px}}
+/* 터치 화면: 연락 단추가 폰마다(브라우저 막대 높이) 아래로 잘리지 않게 — 번호·주소 바로 밑에 단추, 문의 분야는 그 아래로(대표 2026-12-20) */
+@media(pointer:coarse){
+  .contact .wrap{display:flex;flex-direction:column}
+  .contact .topics-h{order:5;margin-top:32px}
+  .contact .topics{order:6}
+  .contact .copied{order:4}
+}
 
 /* 바닥글 */
 .foot{background:var(--cream-2);color:var(--ink-2);font-size:14px;line-height:1.8;padding:44px 0 36px}

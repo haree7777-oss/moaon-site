@@ -49,9 +49,10 @@ h1,h2,h3{margin:0;font-family:var(--serif);font-weight:400;color:var(--green);li
 .menu{display:none;margin-left:auto;gap:4px}
 .menu a{display:flex;align-items:center;height:44px;padding:0 14px;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px;color:var(--ink-2)}
 .menu a:hover{color:var(--green);background:var(--green-l)}
-.menu a[aria-current]{color:var(--green)}
-.menu a.go{background:var(--green);color:var(--white);margin:0 6px}
-.menu a.go:hover{background:var(--green-d)}
+/* 짙은 표시는 지금 보는 섹션(·공고 화면)의 메뉴에만 — 연락하기를 늘 칠해 두지 않는다(대표 2026-12-20, 기획 8장) */
+.menu a[aria-current]{background:var(--green);color:var(--white)}
+.menu a[aria-current]:hover{background:var(--green-d);color:var(--white)}
+.btn.line[aria-current]{background:var(--green);color:var(--white)}
 @media(min-width:960px){.menu{display:flex}}
 .top-m{margin-left:auto;display:flex;align-items:center;gap:6px}
 @media(min-width:960px){.top-m{display:none}}
@@ -60,6 +61,7 @@ h1,h2,h3{margin:0;font-family:var(--serif);font-weight:400;color:var(--green);li
 .m-menu{position:fixed;left:0;right:0;top:var(--head);z-index:39;background:var(--cream);border-bottom:1px solid var(--line);box-shadow:0 12px 24px rgba(31,36,32,.08);padding:8px var(--side) 20px}
 .m-menu a{display:flex;align-items:center;min-height:52px;border-bottom:1px solid var(--line);text-decoration:none;font-weight:600;font-size:17px;color:var(--ink)}
 .m-menu a:last-child{border-bottom:0}
+.m-menu a[aria-current]{color:var(--green);font-weight:800;box-shadow:inset 4px 0 0 var(--green);padding-left:14px}
 @media(min-width:960px){.m-menu{display:none!important}}
 
 /* 공통 섹션 */

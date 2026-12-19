@@ -5,7 +5,8 @@
   if (!track) return;
   var secs = Array.prototype.slice.call(track.children).filter(function (s) { return s.tagName === 'SECTION' && s.id; });
   var alias = { about: 'moaon' };   // #about 으로 들어와도 모아온
-  var links = Array.prototype.slice.call(document.querySelectorAll('.menu a[href^="#"]'));
+  // 지금 위치 표시를 붙일 곳: PC 메뉴 · 폰 메뉴판 · 폰 머리의 연락하기 단추
+  var links = Array.prototype.slice.call(document.querySelectorAll('.menu a[href^="#"], .m-menu a[href^="#"], header a.btn[href^="#"]'));
   var cur = 0;
 
   function idx(hash) {
@@ -40,8 +41,25 @@
       track.style.transform = '';
       secs.forEach(function (s) { s.removeAttribute('inert'); });
       main.parentNode.insertBefore(foot, main.nextSibling);
+      cur = -1; onScroll();
     }
   }
+
+  // 폰(세로): 스크롤 위치로 지금 화면의 섹션을 표시 — 머리 아래 40% 선을 지난 마지막 섹션, 맨 아래면 마지막 섹션
+  function spy() {
+    if (document.documentElement.classList.contains('pager-on')) return;
+    var line = window.innerHeight * 0.4, i = 0;
+    for (var k = 0; k < secs.length; k++) if (secs[k].getBoundingClientRect().top <= line) i = k;
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) i = secs.length - 1;
+    if (i !== cur || !links.some(function (a) { return a.hasAttribute('aria-current'); })) { cur = i; mark(i); }
+  }
+  function onScroll() { spy(); }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  window.addEventListener('load', onScroll);
+  // 섹션 주소로 옮기거나 뒤로 가기를 해도 표시가 맞게(폰)
+  window.addEventListener('hashchange', function () { setTimeout(onScroll, 60); });
+  window.addEventListener('popstate', function () { setTimeout(onScroll, 60); });
 
   // 섹션 링크(메뉴·단추·바닥글): PC는 넘기고 주소만 바꾼다. 폰은 보통 링크(세로 이동)
   document.addEventListener('click', function (e) {
